@@ -139,6 +139,14 @@
   .note textarea { flex:1; border:0; background:transparent; color:inherit; padding:4px 12px 12px; font-size:14px; resize:none; outline:none; }
   .m0 { background:#ffe3e8; } .m1 { background:#e4f4ea; } .m2 { background:#e6e2fa; } .m3 { background:#e1f0fb; } .m4 { background:#fff3cf; }
   body.dark .m0 { background:#5a4450; } body.dark .m1 { background:#41574d; } body.dark .m2 { background:#4b4768; } body.dark .m3 { background:#3f5568; } body.dark .m4 { background:#5e5640; }
+  @supports (background: color-mix(in srgb, red 50%, blue)) {   /* 기본 메모 색도 테마에 맞춰 바뀜 */
+    .m0, body.dark .m0 { background:color-mix(in srgb, var(--accent) 34%, var(--card)); }
+    .m1, body.dark .m1 { background:color-mix(in srgb, var(--break) 34%, var(--card)); }
+    .m2, body.dark .m2 { background:color-mix(in srgb, color-mix(in srgb, var(--accent) 50%, var(--break)) 28%, var(--card)); }
+    .m3, body.dark .m3 { background:color-mix(in srgb, var(--accent) 16%, var(--card)); }
+    .m4, body.dark .m4 { background:color-mix(in srgb, var(--break) 16%, var(--card)); }
+  }
+  header, .card, .pop, .stage, .quote, .tgl { transition:background-color .25s, color .25s, border-color .25s; }
 
   .note .nr { position:absolute; right:0; bottom:0; width:20px; height:20px; cursor:nwse-resize; touch-action:none; border-bottom-right-radius:16px; opacity:.55;
     background:linear-gradient(135deg, transparent 55%, var(--sub) 55%, var(--sub) 62%, transparent 62%, transparent 74%, var(--sub) 74%, var(--sub) 81%, transparent 81%); }
@@ -311,6 +319,22 @@
   .rec-row { display:flex; justify-content:space-between; gap:10px; padding:7px 4px; border-bottom:1px dashed var(--line); font-size:13px; }
   .rec-row span:last-child { color:var(--sub); white-space:nowrap; }
 
+  /* 캐릭터 무대 바닥 = 목표 시간 막대 */
+  .ground { height:28px; opacity:1; cursor:pointer; display:flex; align-items:center; justify-content:center; overflow:hidden; }
+  .walker { bottom:26px; }
+  .gfill { position:absolute; left:0; top:0; bottom:0; width:0; background:var(--accent); opacity:.55; transition:width .4s; }
+  .gtxt { position:relative; font-family:var(--head); font-size:12.5px; white-space:nowrap; }
+  .gtxt input { width:62px; padding:2px 4px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--text); text-align:center; font-family:inherit; }
+  .gtxt button { border:0; border-radius:8px; padding:2px 8px; background:var(--accent); color:var(--on); font-family:inherit; cursor:pointer; }
+
+  /* 캐릭터 직접 조종 (집어서 옮기기) */
+  .walker { animation:none; cursor:grab; touch-action:none; user-select:none; }
+  .flip { animation:none; }
+  .walker.grabbed { cursor:grabbing; z-index:5; }
+  .walker.grabbed .spr { animation:dangle .55s ease-in-out infinite; transform-origin:50% 8%; }
+  .walker.air .shadow { animation:none; }
+  @keyframes dangle { 0%,100% { transform:rotate(-8deg); } 50% { transform:rotate(8deg); } }
+
   /* 시계에서 시간 설정 */
   .dial svg { cursor:pointer; touch-action:none; }
   .time { pointer-events:auto; cursor:text; }
@@ -381,7 +405,7 @@
       <div class="stage" id="stage">
         <div class="hbubble" id="heroBubble"></div>
         <div class="walker" id="walker" title="눌러보세요!"><div class="flip"><div class="spr" id="heroPet"></div></div><div class="shadow"></div></div>
-        <div class="ground"></div>
+        <div class="ground" id="ground" title="눌러서 목표 시간 설정"><div class="gfill" id="gFill"></div><span class="gtxt" id="gTxt"></span></div>
       </div>
       <div class="quote">
         <div class="q-label">✨ 오늘의 한마디<small id="qDate"></small></div>
@@ -487,7 +511,7 @@
           <div class="pts">🪙 <b id="petPts">0</b> P</div>
           <div class="hint" id="petProg"></div>
           <div class="prog"><div id="petBar"></div></div>
-          <div class="hint">집중 시간이 1시간 쌓일 때마다 +100P</div>
+          <div class="hint">집중 2시간마다 +50P · 출석할 때마다 +50P</div>
           <h3>동물 종류</h3>
           <div class="pick" id="speciesPick"></div>
         </div>
@@ -556,19 +580,33 @@ function chime() {
 }
 
 /* ---------- 테마(색상 / 다크) ---------- */
+/* 테마마다 배경·카드·글자·선 색까지 통째로 바뀜 (l = 라이트, d = 다크) */
 const THEMES = [
-  { id:'pink',     name:'핑크',   a:'#f2a0a8', b:'#94d4bb' },
-  { id:'lavender', name:'라벤더', a:'#b9a6f0', b:'#9ed8c8' },
-  { id:'sky',      name:'하늘',   a:'#8cc7f2', b:'#f5c79a' },
-  { id:'mint',     name:'민트',   a:'#84d3b3', b:'#f2a0a8' },
-  { id:'butter',   name:'버터',   a:'#f5d070', b:'#a8d8f0' },
-  { id:'peach',    name:'피치',   a:'#f6b08a', b:'#a9d9c0' },
+  { id:'pink', name:'핑크', a:'#f2a0a8', b:'#94d4bb',
+    l:{ bg:'#fdf3f4', card:'#fffcfc', line:'#f6e1e4', text:'#5e4a55', sub:'#a8949f', chip:'#ffffff', shadow:'rgba(230,150,165,.22)' },
+    d:{ bg:'#2d2630', card:'#3a3140', line:'#4d4152', text:'#f6ecf1', sub:'#b5a3ae', chip:'#453a4a', shadow:'rgba(0,0,0,.32)' } },
+  { id:'lavender', name:'라벤더', a:'#b9a6f0', b:'#9ed8c8',
+    l:{ bg:'#f5f2fc', card:'#fdfcff', line:'#e6e0f5', text:'#50476a', sub:'#9a93b5', chip:'#ffffff', shadow:'rgba(150,130,220,.22)' },
+    d:{ bg:'#27243a', card:'#332f48', line:'#453f60', text:'#efeafc', sub:'#aaa4c6', chip:'#3d3856', shadow:'rgba(0,0,0,.32)' } },
+  { id:'sky', name:'하늘', a:'#8cc7f2', b:'#f5c79a',
+    l:{ bg:'#eff7fd', card:'#fbfdff', line:'#dcebf6', text:'#44566a', sub:'#8fa3b6', chip:'#ffffff', shadow:'rgba(120,170,220,.22)' },
+    d:{ bg:'#222f3a', card:'#2d3b48', line:'#3d4f5f', text:'#e8f2fa', sub:'#9fb4c6', chip:'#374857', shadow:'rgba(0,0,0,.32)' } },
+  { id:'mint', name:'민트', a:'#84d3b3', b:'#f2a0a8',
+    l:{ bg:'#eefaf5', card:'#fbfffd', line:'#d8efe5', text:'#3f5a50', sub:'#8aa89b', chip:'#ffffff', shadow:'rgba(110,190,160,.22)' },
+    d:{ bg:'#1f2e2a', card:'#293a35', line:'#384d46', text:'#e6f5ee', sub:'#9dbbb0', chip:'#33473f', shadow:'rgba(0,0,0,.32)' } },
+  { id:'butter', name:'버터', a:'#f5d070', b:'#a8d8f0',
+    l:{ bg:'#fff9e8', card:'#fffdf6', line:'#f5eac4', text:'#5c5238', sub:'#aa9f78', chip:'#ffffff', shadow:'rgba(220,190,90,.22)' },
+    d:{ bg:'#2f2b1e', card:'#3c3727', line:'#50492f', text:'#f7f1dc', sub:'#bdb391', chip:'#463f2b', shadow:'rgba(0,0,0,.32)' } },
+  { id:'peach', name:'피치', a:'#f6b08a', b:'#a9d9c0',
+    l:{ bg:'#fdf3ee', card:'#fffcfa', line:'#f3e4de', text:'#5a4e5c', sub:'#a399a6', chip:'#ffffff', shadow:'rgba(220,170,170,.2)' },
+    d:{ bg:'#2f2824', card:'#3c332d', line:'#50443b', text:'#f7ece4', sub:'#bfae9f', chip:'#463b34', shadow:'rgba(0,0,0,.32)' } },
 ];
 function applyPrefs() {
   const th = THEMES.find(t => t.id === store.theme) || THEMES[0];
   document.body.classList.toggle('dark', !!store.dark);
-  document.body.style.setProperty('--accent', th.a);
-  document.body.style.setProperty('--break', th.b);
+  const css = document.body.style;
+  css.setProperty('--accent', th.a); css.setProperty('--break', th.b);
+  Object.entries(store.dark ? th.d : th.l).forEach(([k, v]) => css.setProperty('--' + k, v));
   $('#themeBtn').classList.toggle('on', !!store.dark);
   $('#themeBtn .lbl').textContent = store.dark ? '🌙 다크모드 켜짐' : '☀️ 다크모드 꺼짐';
   $('#soundBtn').classList.toggle('on', !!store.sound);
@@ -774,7 +812,7 @@ function renderAttend() {
   // 버튼 / 진행도
   const done = store.attend.includes(today);
   $('#checkBtn').disabled = done;
-  $('#checkBtn').textContent = done ? '오늘 출석 완료 ✓' : '오늘 출석하기 🌸';
+  $('#checkBtn').textContent = done ? '오늘 출석 완료 ✓' : '오늘 출석하기 (+50P) 🌸';
   $('#attBar').style.width = (st.n / st.days * 100) + '%';
   $('#attCount').textContent = `${st.n} / ${st.days}일 출석`;
   const next = st.n < 10 ? [10, '브론즈'] : st.n < 20 ? [20, '실버'] : st.n < st.days ? [st.days, '황금'] : null;
@@ -808,7 +846,7 @@ function renderDayDetail() {
 function stampCheck(label) {
   const c = !label && document.querySelector('#cal .d.today'); if (c) c.classList.add('stamp');
   const b = document.createElement('div'); b.className = 'burst';
-  b.innerHTML = '<svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="42"/><circle class="bg" cx="50" cy="50" r="42"/><path class="tick" d="M30 52 L45 66 L71 36"/></svg><b></b>'; b.querySelector('b').textContent = label || '출석 완료!';
+  b.innerHTML = '<svg viewBox="0 0 100 100"><circle class="ring" cx="50" cy="50" r="42"/><circle class="bg" cx="50" cy="50" r="42"/><path class="tick" d="M30 52 L45 66 L71 36"/></svg><b></b>'; b.querySelector('b').textContent = label || '출석 완료! +50P';
   document.body.appendChild(b); setTimeout(() => b.remove(), 2100);
 }
 function updateAttBlink() {       // 오늘 출석 전이면 버튼이 깜빡깜빡
@@ -819,11 +857,11 @@ $('#cal').onclick = e => { const c = e.target.closest('.d'); if (c) { selDate = 
 $('#checkBtn').onclick = () => {
   if (store.attend.includes(today)) return;
   const now = new Date(), before = monthStats(now.getFullYear(), now.getMonth()).tier;
-  store.attend.push(today); save();
+  store.attend.push(today); pet.points += 50; save(); renderPet();
   view = new Date(now.getFullYear(), now.getMonth(), 1);
   renderAttend(); chime(); stampCheck();
   const after = monthStats(now.getFullYear(), now.getMonth()).tier;
-  toast(after && after !== before ? `🏆 ${TROPHY[after].name} 트로피를 받았어요! 축하해요!` : '📆 출석 완료! 오늘도 멋져요');
+  toast(after && after !== before ? `🏆 ${TROPHY[after].name} 트로피를 받았어요! 축하해요! (+50P)` : '📆 출석 완료! +50P 받았어요 🪙');
 };
 $('#mPrev').onclick = () => { view = new Date(view.getFullYear(), view.getMonth() - 1, 1); renderAttend(); };
 $('#mNext').onclick = () => { view = new Date(view.getFullYear(), view.getMonth() + 1, 1); renderAttend(); };
@@ -1118,26 +1156,27 @@ const PET_DEFAULT = { species:'cat', name:'', points:0, focusSec:0, hours:0, own
 store.pet = Object.assign({}, PET_DEFAULT, store.pet);
 store.pet.wear = Object.assign({}, PET_DEFAULT.wear, store.pet.wear);
 const pet = store.pet;
+if (pet.blocks == null) pet.blocks = Math.floor(pet.focusSec / 7200);   // 2시간 단위로 이미 지급된 횟수 (예전 지급분은 중복 지급 안 함)
 const SLOTS = [['cloth', '👕 옷'], ['head', '🎩 머리'], ['face', '👓 얼굴'], ['neck', '🎀 목']];
 let shopTab = 'cloth', saveTick = 0;
 
 function updateHud() {
-  const into = pet.focusSec % 3600, leftMin = Math.ceil((3600 - into) / 60);
+  const into = pet.focusSec % 7200;
   $('#petPts').textContent = pet.points; $('#chipPts').textContent = pet.points;
-  $('#petBar').style.width = (into / 36) + '%';
-  $('#petProg').textContent = `다음 100P까지 집중 ${leftMin}분 · 누적 집중 ${Math.floor(pet.focusSec / 3600)}시간 ${Math.floor(into / 60)}분`;
+  $('#petBar').style.width = (into / 72) + '%';
+  $('#petProg').textContent = `다음 50P까지 집중 ${hmz(7200 - into)} · 누적 집중 ${hmz(pet.focusSec)}`;
 }
 function addFocus(d) {
   pet.focusSec += d; logDay(ymd(new Date())).sec += d; checkGoal();
-  const hrs = Math.floor(pet.focusSec / 3600);
-  if (hrs > pet.hours) {
-    const gain = (hrs - pet.hours) * 100; pet.hours = hrs; pet.points += gain; save(); chime();
-    toast(`🪙 집중 누적 ${hrs}시간 달성! +${gain}P`);
+  const blocks = Math.floor(pet.focusSec / 7200);
+  if (blocks > pet.blocks) {
+    const gain = (blocks - pet.blocks) * 50; pet.blocks = blocks; pet.points += gain; save(); chime();
+    toast(`🪙 집중 누적 ${blocks * 2}시간 달성! +${gain}P`);
   } else if (++saveTick % 20 === 0) save();
   updateHud();
 }
 const petLabel = () => pet.name.trim() || (SPECIES.find(x => x.id === pet.species) || SPECIES[0]).name;
-const LINES = ['오늘도 같이 집중하자! 🍅', '잠깐 스트레칭 어때요?', '물 한 잔 마셨어요? 💧', '{n}은(는) 간식이 먹고 싶어요…', '1시간 집중하면 100P예요!', '잘하고 있어요, 짝짝짝 👏', '{n}이(가) 옆에서 응원할게요 📣', '새 옷을 입어보고 싶어요 ✨'];
+const LINES = ['오늘도 같이 집중하자! 🍅', '잠깐 스트레칭 어때요?', '물 한 잔 마셨어요? 💧', '{n}은(는) 간식이 먹고 싶어요…', '2시간 집중하면 50P예요!', '잘하고 있어요, 짝짝짝 👏', '{n}이(가) 옆에서 응원할게요 📣', '새 옷을 입어보고 싶어요 ✨'];
 function say() { $('#petBubble').textContent = LINES[Math.floor(Math.random() * LINES.length)].replace('{n}', petLabel()); }
 
 function shopItems(slot) {
@@ -1198,7 +1237,7 @@ $('#quoteIn').onchange = () => { if (quote.text.trim()) cheer(`"${quote.text.tri
 const CUE = {
   focus: ['집중 중이에요! 멋져요 🔥', '{n}이(가) 옆에서 응원 중이에요 📣', '조금만 더! 할 수 있어요 💪', '지금 이 순간에 푹 빠져봐요 ✨', '화이팅! 거의 다 왔어요 🍅'],
   rest:  ['푹 쉬어요 ☕', '스트레칭 한번 해볼까요? 🙆', '물 한 잔 마시고 와요 💧', '눈도 잠깐 쉬게 해줘요 👀'],
-  idle:  ['오늘도 같이 힘내요! 🍅', '시작이 반이에요 ✨', '{n}이(가) 기다리고 있었어요 💕', '집중 1시간마다 100P! 🪙', '준비되면 시작 버튼을 눌러요 ▶️'],
+  idle:  ['오늘도 같이 힘내요! 🍅', '시작이 반이에요 ✨', '{n}이(가) 기다리고 있었어요 💕', '집중 2시간마다 50P! 🪙', '준비되면 시작 버튼을 눌러요 ▶️'],
 };
 function sparkle() {
   const st = $('#stage').getBoundingClientRect(), w = $('#walker').getBoundingClientRect();
@@ -1226,7 +1265,64 @@ function heroCue(user) {
   if (kind === 'idle' && quote.text.trim()) pool.push(`"${quote.text.trim()}" — 오늘도 응원해요! 💪`);
   cheer(pool[Math.floor(Math.random() * pool.length)], !user);
 }
-$('#walker').onclick = () => heroCue(true);
+/* 캐릭터 직접 조종: 걷기는 JS로, 마우스(터치)로 집어서 옮기고 놓으면 떨어짐 */
+const walker = $('#walker'), stageEl = $('#stage'), flipEl = walker.querySelector('.flip'), shadowEl = walker.querySelector('.shadow');
+const W_PX = 80, GROUND = 26, calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pw = { x:12, y:0, vy:0, dir:1, wait:0, drag:false, moved:false, fell:false };
+function placeWalker() {
+  walker.style.left = pw.x + 'px'; walker.style.bottom = (GROUND + pw.y) + 'px';
+  flipEl.style.transform = pw.dir < 0 ? 'scaleX(-1)' : '';
+  const air = pw.drag || pw.y > 0.5;
+  walker.classList.toggle('air', air);
+  if (air) {      // 공중에 있으면 그림자는 바닥에 남음
+    shadowEl.style.bottom = (-3 - pw.y) + 'px';
+    shadowEl.style.opacity = Math.max(0.2, 0.8 - pw.y / 150);
+    shadowEl.style.transform = `scale(${Math.max(0.5, 1 - pw.y / 250)})`;
+  } else { shadowEl.style.bottom = shadowEl.style.opacity = shadowEl.style.transform = ''; }
+}
+let lastT = performance.now();
+function walkLoop(now) {
+  const dt = Math.min(0.05, (now - lastT) / 1000); lastT = now;
+  const maxX = Math.max(0, stageEl.clientWidth - W_PX - 4);
+  if (!pw.drag) {
+    if (pw.y > 0 || pw.vy) {                       // 놓으면 중력으로 낙하 + 살짝 튕김
+      pw.vy -= 1900 * dt; pw.y += pw.vy * dt;
+      if (pw.y <= 0) {
+        pw.y = 0;
+        if (pw.vy < -260) pw.vy = -pw.vy * 0.32;
+        else { pw.vy = 0; if (pw.fell) { pw.fell = false; cheer('휴~ 착지 성공! 😆', true); } }
+      }
+    } else if (pw.wait > 0) pw.wait -= dt;
+    else if (!calm) {
+      const hero = $('#hero').classList, sp = hero.contains('focus') ? 42 : hero.contains('rest') ? 10 : 22;
+      pw.x += pw.dir * sp * dt;
+      if (pw.x >= maxX) { pw.x = maxX; pw.dir = -1; pw.wait = 1.2; }
+      else if (pw.x <= 4) { pw.x = 4; pw.dir = 1; pw.wait = 1.2; }
+    }
+    pw.x = Math.min(maxX, Math.max(0, pw.x));
+  }
+  placeWalker(); requestAnimationFrame(walkLoop);
+}
+walker.addEventListener('pointerdown', e => {
+  e.preventDefault();
+  const wr = walker.getBoundingClientRect(), ox = e.clientX - wr.left, oy = e.clientY - wr.top, sx = e.clientX, sy = e.clientY;
+  pw.drag = true; pw.moved = false; pw.vy = 0; pw.fell = false;
+  walker.setPointerCapture(e.pointerId); walker.classList.add('grabbed');
+  walker.onpointermove = ev => {
+    if (!pw.moved && Math.hypot(ev.clientX - sx, ev.clientY - sy) > 4) { pw.moved = true; cheer('으앗, 잡혔다! 🙈', true); }
+    const sr = stageEl.getBoundingClientRect(), nx = ev.clientX - ox - sr.left;
+    if (nx > pw.x + 1) pw.dir = 1; else if (nx < pw.x - 1) pw.dir = -1;
+    pw.x = Math.min(Math.max(0, sr.width - W_PX), Math.max(0, nx));
+    pw.y = Math.min(Math.max(0, sr.height - GROUND - 60), Math.max(0, sr.bottom - (ev.clientY - oy + W_PX) - GROUND));
+  };
+  walker.onpointerup = walker.onpointercancel = () => {
+    walker.onpointermove = walker.onpointerup = walker.onpointercancel = null;
+    walker.classList.remove('grabbed'); pw.drag = false;
+    if (pw.moved) { pw.fell = pw.y > 8; pw.wait = 0.8; setTimeout(() => { pw.moved = false; }, 0); }
+  };
+});
+walker.onclick = () => { if (!pw.moved) heroCue(true); };
+requestAnimationFrame(walkLoop);
 setInterval(() => heroCue(false), 9000);
 
 /* ---------- 목표 시간 / 달성 기록 ---------- */
@@ -1238,7 +1334,8 @@ function updateGoal() {
   const k = ymd(new Date()), got = (store.log[k] || {}).sec || 0, pct = Math.min(100, got / goalSec() * 100);
   const done = store.goals.some(g => g.date === k);
   $('#goalTxt').textContent = `🎯 오늘 목표 ${hmz(got)} / ${hmz(goalSec())}${done ? ' · 달성! 🏆' : ''}`;
-  $('#goalBar').style.width = $('#goalBar2').style.width = pct + '%';
+  $('#goalBar').style.width = $('#goalBar2').style.width = $('#gFill').style.width = pct + '%';
+  if (!editingGoal) $('#gTxt').textContent = `🎯 ${hmz(got)} / ${hmz(goalSec())}${done ? ' 🏆' : ''} ✏️`;
   $('#goalStat').textContent = done ? '🏆 오늘 목표를 달성했어요! 기록에 남았어요' : `${hmz(Math.max(0, goalSec() - got))} 남았어요 (${Math.floor(pct)}%)`;
 }
 function checkGoal() {
@@ -1290,6 +1387,27 @@ function pomoTab(t) {
 }
 document.querySelectorAll('.ptabs button').forEach(b => b.onclick = () => pomoTab(b.dataset.t));
 $('#goalMini').onclick = () => pomoTab('rec');
+
+// 캐릭터 무대 바닥에서 바로 목표 시간 설정
+let editingGoal = false;
+$('#ground').onclick = () => {
+  if (editingGoal) return;
+  editingGoal = true;
+  const t = $('#gTxt'), inp = Object.assign(document.createElement('input'), { type:'number', min:10, max:1440, step:10, value:store.goalMin });
+  const ok = Object.assign(document.createElement('button'), { textContent:'확인' });
+  t.replaceChildren('🎯 ', inp, ' 분 ', ok); inp.focus(); inp.select();
+  const finish = apply => {
+    if (!editingGoal) return; editingGoal = false;
+    const v = parseInt(inp.value, 10);
+    if (apply && v >= 10) {
+      store.goalMin = Math.min(1440, v); $('#goalIn').value = store.goalMin; save(); checkGoal();
+      toast(`🎯 오늘 목표를 ${hmz(goalSec())}로 정했어요`);
+    } else if (apply) toast('목표는 10분 이상으로 정해주세요 🎯');
+    updateGoal();
+  };
+  inp.onkeydown = e => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); };
+  ok.onclick = e => { e.stopPropagation(); finish(true); };
+};
 
 /* ---------- 레이아웃 (PC / 모바일 / 미리보기) ---------- */
 let curPanel = 'pPomo', preview = 'pc';
