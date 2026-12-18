@@ -228,10 +228,15 @@
   @keyframes pop { 0% { transform:translateX(-50%) scale(.7); opacity:0; } 60% { transform:translateX(-50%) scale(1.06); opacity:1; } 100% { transform:translateX(-50%) scale(1); } }
   @keyframes rise { 0% { opacity:0; transform:translateY(0) scale(.6); } 25% { opacity:1; } 100% { opacity:0; transform:translateY(-48px) scale(1.15); } }
   @media (prefers-reduced-motion:reduce) { .walker, .flip, .spr, .shadow, .blink { animation:none !important; } }
-  body.mobile #hero { flex-direction:column; height:auto; margin-bottom:12px; padding:12px; }
-  body.mobile .stage { flex:none; height:150px; }
-  body.mobile .quote { min-height:96px; margin:12px 0 0; }
-  body.mobile .quote::before { left:50%; top:-10px; margin:0 0 0 -11px; border:11px solid transparent; border-top:0; border-bottom-color:var(--qbg); }
+  body.mobile #hero { flex-direction:row; align-items:stretch; height:auto; margin-bottom:12px; padding:8px; }
+  body.mobile .stage { flex:0 0 42%; width:42%; height:104px; }
+  body.mobile .quote { min-height:0; margin:0 0 0 12px; padding:8px 10px; border-radius:20px; }
+  body.mobile .q-label { font-size:12px; margin-bottom:2px; }
+  body.mobile .q-label small { display:none; }
+  body.mobile #quoteIn { font-size:14px; line-height:1.3; }
+  body.mobile #quoteIn::placeholder { font-size:12px; }
+  body.mobile .q-foot { font-size:10px; }
+  body.mobile .walker { width:54px; height:54px; bottom:24px; }
   body.mobile.hero-off #hero { display:none; }
 
   /* 메모 버튼: 오른쪽 아래 */
@@ -241,7 +246,14 @@
   body.mobile:not(.preview-mobile) #noteBtn { position:fixed; bottom:78px; right:16px; }
   body.preview-mobile #noteBtn { bottom:84px; right:16px; }
   body.mobile:not(.preview-mobile) #notePop { bottom:150px; right:16px; }
-  body.mobile #ytBtn, body.mobile #attBtn { display:none; }
+  body.mobile #ytBtn, body.mobile #attBtn, body.mobile #petChip { display:none; }
+  #moreBtn { display:none; }
+  body.mobile #moreBtn { display:inline-flex; align-items:center; justify-content:center; }
+  body.mobile nav button[data-o] { display:none; }
+  #morePop { width:190px; }
+  #morePop button { display:block; width:100%; margin-bottom:8px; padding:11px; border:0; border-radius:12px; background:var(--bg); color:var(--text); cursor:pointer; font-size:15px; text-align:left; font-family:var(--head); }
+  #morePop button:last-child { margin-bottom:0; }
+  #morePop button.blink { color:var(--accent); font-weight:700; }
 
   /* 꺼내 쓰는 창 (영상 / 출석 / 펫) */
   #backdrop { display:none; position:fixed; inset:0; background:rgba(40,30,50,.4); z-index:55; }
@@ -452,6 +464,9 @@
   body.preview-mobile { background:var(--line); }
   body.preview-mobile .frame { width:390px; height:min(760px, calc(100vh - 100px)); margin:16px auto; background:var(--bg); border-radius:30px; border:8px solid #333; overflow:auto; position:relative; }
   body.preview-mobile nav { position:sticky; }
+  body.preview-mobile #app { display:flex; flex-direction:column; min-height:100%; box-sizing:border-box; padding-bottom:0; }
+  body.preview-mobile #app > nav { margin-top:auto; bottom:0; flex:none; }
+  body.preview-mobile #app > .panel.show { flex:none; }
 </style>
 </head>
 <body>
@@ -460,6 +475,7 @@
   <div class="tools">
         <button id="attBtn" title="출석체크 꺼내기">📆</button>
     <button id="ytBtn" title="영상 보기">📺</button>
+    <button id="moreBtn" title="영상 · 출석 · 펫">🎒</button>
     <button id="petChip" class="chip" title="내 펫"><span id="chipPet"></span><span>🪙 <b id="chipPts">0</b></span></button>
     <button id="settingsBtn" title="설정 (색상 · 알림음 · 다크모드)">⚙️</button>
     <div class="view-toggle">
@@ -471,6 +487,11 @@
     <h3>📝 메모</h3>
     <button class="reset" id="noteNew">➕ 새 메모 꺼내기</button>
     <button class="reset" id="noteToggle" style="margin-top:8px"></button>
+  </div>
+  <div class="pop" id="morePop">
+    <button data-o="pYT">▶️ 영상</button>
+    <button data-o="pAttend">📆 출석</button>
+    <button data-o="pPet">🐾 펫</button>
   </div>
   <div class="pop" id="settingsPop">
     <h3>⚙️ 설정</h3>
@@ -738,6 +759,8 @@ function togglePop(id) {
 }
 $('#noteBtn').onclick = () => togglePop('notePop');
 $('#settingsBtn').onclick = () => togglePop('settingsPop');
+$('#moreBtn').onclick = () => togglePop('morePop');
+document.querySelectorAll('#morePop button').forEach(b => b.onclick = () => { document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); openOverlay(b.dataset.o); });
 document.addEventListener('click', e => { if (!e.composedPath().some(n => n.matches && n.matches('.pop, .tools > button, #noteBtn')))   /* 테마 버튼이 다시 그려져도 설정창 안의 클릭으로 인정 */
     document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); });
 
@@ -1109,7 +1132,7 @@ function stampCheck(label) {
 }
 function updateAttBlink() {       // 오늘 출석 전이면 버튼이 깜빡깜빡
   const miss = !store.attend.includes(today);
-  ['#attBtn', '#checkBtn', 'nav button[data-o=pAttend]'].forEach(sel => $(sel).classList.toggle('blink', miss));
+  ['#attBtn', '#checkBtn', '#moreBtn', '#morePop button[data-o=pAttend]', 'nav button[data-o=pAttend]'].forEach(sel => $(sel).classList.toggle('blink', miss));
 }
 $('#cal').onclick = e => { const c = e.target.closest('.d'); if (c) { selDate = c.dataset.k; bookOpen = false; renderAttend(); } };
 $('#checkBtn').onclick = () => {
