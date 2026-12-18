@@ -142,7 +142,7 @@
   @supports (background: color-mix(in srgb, red 50%, blue)) {   /* 기본 메모 색도 테마에 맞춰 바뀜 */
     .m0, body.dark .m0 { background:color-mix(in srgb, var(--accent) 34%, var(--card)); }
     .m1, body.dark .m1 { background:color-mix(in srgb, var(--break) 34%, var(--card)); }
-    .m2, body.dark .m2 { background:color-mix(in srgb, color-mix(in srgb, var(--accent) 50%, var(--break)) 28%, var(--card)); }
+    .m2, body.dark .m2 { background:color-mix(in srgb, #f5d070 30%, var(--card)); }
     .m3, body.dark .m3 { background:color-mix(in srgb, var(--accent) 16%, var(--card)); }
     .m4, body.dark .m4 { background:color-mix(in srgb, var(--break) 16%, var(--card)); }
   }
@@ -335,6 +335,13 @@
   .walker.air .shadow { animation:none; }
   @keyframes dangle { 0%,100% { transform:rotate(-8deg); } 50% { transform:rotate(8deg); } }
 
+  /* 모바일 헤더: 포인트 버튼이 ⚙️ 버튼에 가려지던 문제 */
+  body.mobile:not(.preview-mobile) .tools > button.chip { width:auto; padding:0 9px 0 5px; }
+
+  #settingsPop { max-height:calc(100vh - 80px); overflow:auto; }
+  .bk-row { display:flex; gap:8px; }
+  .bk-row button { flex:1; border:0; border-radius:12px; padding:9px; background:var(--bg); color:var(--text); cursor:pointer; font-family:var(--head); font-size:14px; }
+
   /* 시계에서 시간 설정 */
   .dial svg { cursor:pointer; touch-action:none; }
   .time { pointer-events:auto; cursor:text; }
@@ -394,8 +401,13 @@
     <h3>⚙️ 설정</h3>
     <button class="tgl" id="themeBtn"><span class="lbl"></span><i></i></button>
     <button class="tgl" id="soundBtn"><span class="lbl"></span><i></i></button>
+    <button class="tgl" id="notifyBtn"><span class="lbl"></span><i></i></button>
     <h4>🎨 색상 테마</h4>
     <div class="swatches" id="swatches"></div>
+    <h4>💾 데이터 백업</h4>
+    <div class="bk-row"><button id="bkExport">내보내기</button><button id="bkImport">불러오기</button></div>
+    <div class="hint" style="margin:6px 0 0;font-size:11px">기록을 파일로 저장해 두거나 다른 기기로 옮길 수 있어요</div>
+    <input type="file" id="bkFile" accept="application/json,.json" hidden>
   </div>
 </header>
 
@@ -538,12 +550,13 @@
 <script>
 const $ = s => document.querySelector(s);
 const ymd = d => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-const today = ymd(new Date());
+let today = ymd(new Date());      // 자정이 지나면 rollover()가 갱신
 
 /* ---------- 저장소 ---------- */
 const store = JSON.parse(localStorage.getItem('ps') || '{}');
 if (store.dark === undefined) store.dark = matchMedia('(prefers-color-scheme: dark)').matches;
 if (store.sound === undefined) store.sound = true;
+if (store.notify === undefined) store.notify = true;     // 브라우저 알림 (권한 허용 시)
 store.dur = Object.assign({ focus:25, short:5, long:15 }, store.dur);
 store.attend = store.attend || [];
 store.theme = store.theme || 'pink';
@@ -557,7 +570,7 @@ const hm = sec => {
   const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60);
   return ((h ? h + '시간 ' : '') + (m ? m + '분' : '')).trim();
 };
-const save = () => localStorage.setItem('ps', JSON.stringify(store));
+const save = () => { if (!window.__noSave) localStorage.setItem('ps', JSON.stringify(store)); };
 
 /* ---------- 토스트 / 알림음 ---------- */
 let toastT;
@@ -609,6 +622,9 @@ function applyPrefs() {
   Object.entries(store.dark ? th.d : th.l).forEach(([k, v]) => css.setProperty('--' + k, v));
   $('#themeBtn').classList.toggle('on', !!store.dark);
   $('#themeBtn .lbl').textContent = store.dark ? '🌙 다크모드 켜짐' : '☀️ 다크모드 꺼짐';
+  const np = 'Notification' in window ? Notification.permission : 'unsupported';
+  $('#notifyBtn').classList.toggle('on', !!store.notify && np === 'granted');
+  $('#notifyBtn .lbl').textContent = np === 'unsupported' ? '🔕 알림을 지원하지 않는 브라우저' : np === 'denied' ? '🚫 알림 차단됨 (브라우저 설정에서 허용)' : (store.notify && np === 'granted') ? '📣 브라우저 알림 켜짐' : '📣 브라우저 알림 꺼짐';
   $('#soundBtn').classList.toggle('on', !!store.sound);
   $('#soundBtn .lbl').textContent = store.sound ? '🔔 알림음 켜짐' : '🔕 알림음 꺼짐';
   document.querySelectorAll('#swatches button').forEach(b => b.classList.toggle('on', b.dataset.id === store.theme));
@@ -629,6 +645,15 @@ document.addEventListener('click', e => { if (!e.target.closest('.pop, .tools > 
 
 /* ---------- 뽀모도로 ---------- */
 let mode = 'focus', timer = null, current = '', endAt = 0, lastLeft = null;
+/* 타이머 틱: 다른 탭에 있어도 느려지지 않도록 Web Worker 사용 (실패 시 setInterval) */
+const tickWorker = (() => {
+  try {
+    const w = new Worker(URL.createObjectURL(new Blob(['let id=null;onmessage=e=>{clearInterval(id);if(e.data==="start")id=setInterval(()=>postMessage(0),250)}'], { type:'text/javascript' })));
+    w.onmessage = () => tick(); return w;
+  } catch (e) { return null; }
+})();
+function startTicker() { if (tickWorker) { tickWorker.postMessage('start'); timer = 1; } else timer = setInterval(tick, 250); }
+function stopTicker() { if (tickWorker) tickWorker.postMessage('stop'); else clearInterval(timer); timer = null; }
 const dur = m => store.dur[m] * 60;
 let left = dur('focus');
 
@@ -652,7 +677,7 @@ function render() {
   $('#startBtn').textContent = timer ? '일시정지' : '시작';
 }
 function setMode(m) {
-  clearInterval(timer); timer = null; mode = m; left = dur(m); lastLeft = null;
+  stopTicker(); mode = m; left = dur(m); lastLeft = null;
   document.querySelectorAll('.modes button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   render();
 }
@@ -662,22 +687,24 @@ function tick() {
   if (mode === 'focus' && prev != null && prev > left) addFocus(prev - left);
   lastLeft = left;
   if (left > 0) return render();
-  clearInterval(timer); timer = null; chime();
+  stopTicker(); chime();
   try { navigator.vibrate && navigator.vibrate(300); } catch (e) {}
   if (mode === 'focus') {
     store.count++; logDay(ymd(new Date())).pomo++;
     store.sessions.push({ t:Date.now(), min:Math.round(dur('focus') / 60), name:current });
     store.sessions = store.sessions.slice(-200); save(); renderRecords();
     toast('🎉 집중 완료! 잠깐 쉬어가요'); cheer('🎉 해냈어요! {n}이(가) 감동받았어요!');
+    notify('🍅 집중 완료!', '잠깐 쉬어가요. 수고했어요 👏');
     setMode(store.count % 4 === 0 ? 'long' : 'short');
   } else {
     toast('☀️ 휴식 끝! 다시 집중해볼까요?'); cheer('☀️ 푹 쉬었죠? 다시 힘내봐요!');
+    notify('☀️ 휴식 끝!', '다시 집중해볼까요?');
     setMode('focus');
   }
 }
 $('#startBtn').onclick = () => {
-  if (timer) { clearInterval(timer); timer = null; save(); }
-  else { endAt = Date.now() + left * 1000; lastLeft = left; timer = setInterval(tick, 250); }
+  if (timer) { stopTicker(); save(); }
+  else { askNotify(); endAt = Date.now() + left * 1000; lastLeft = left; startTicker(); }
   render(); heroCue(true);
 };
 $('#resetBtn').onclick = () => setMode(mode);
@@ -953,7 +980,11 @@ function clampBox(n) {
 }
 function spawnPos(i) {
   const k = i % 8;
-  return document.body.classList.contains('mobile') ? { x:16 + k * 18, y:90 + k * 18 } : { x:layer.clientWidth * 0.5 + 30 + k * 26, y:90 + k * 26 };
+  if (document.body.classList.contains('mobile')) {     // 지금 보이는 화면 아래쪽에서 꺼냄
+    const top = document.querySelector('.frame').scrollTop || document.scrollingElement.scrollTop;
+    return { x:16 + k * 18, y:Math.max(90, top + innerHeight - 360 - k * 18) };
+  }
+  return { x:layer.clientWidth - 220 - 110 - k * 28, y:layer.clientHeight - NH - 110 - k * 28 };   // 메모 버튼 위에서 튀어나옴
 }
 function bringFront(n) {
   if (store.notes[store.notes.length - 1] === n) return;
@@ -1346,6 +1377,7 @@ function checkGoal() {
   updateGoal(); chime(); stampCheck('목표 달성!');
   toast(`🏆 오늘 목표 ${hmz(goalSec())} 달성! 기록에 남겼어요`);
   cheer('🏆 목표 달성!! {n}이(가) 제일 기뻐해요!');
+  notify('🏆 오늘 목표 달성!', `목표 ${hmz(goalSec())}를 채웠어요. 대단해요!`);
   renderRecords();
 }
 function renderRecords() {
@@ -1407,6 +1439,70 @@ $('#ground').onclick = () => {
   };
   inp.onkeydown = e => { if (e.key === 'Enter') finish(true); else if (e.key === 'Escape') finish(false); };
   ok.onclick = e => { e.stopPropagation(); finish(true); };
+};
+
+/* ---------- 브라우저 알림 (다른 창을 보고 있을 때) ---------- */
+const NOTI_ICON = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><text y=".9em" font-size="90">🍅</text></svg>');
+function notify(title, body, force) {
+  if (!store.notify || !('Notification' in window) || Notification.permission !== 'granted') return;
+  if (!force && document.hasFocus() && !document.hidden) return;      // 화면을 보고 있으면 앱 안 알림만
+  try {
+    const n = new Notification(title, { body, tag:'pomodoro', icon:NOTI_ICON });
+    n.onclick = () => { window.focus(); n.close(); };
+  } catch (e) {}
+}
+function askNotify() {      // 시작 버튼을 누를 때 한 번만 권한 요청
+  if (store.notify && 'Notification' in window && Notification.permission === 'default') Notification.requestPermission().then(applyPrefs);
+}
+$('#notifyBtn').onclick = async () => {
+  if (!('Notification' in window)) return toast('이 브라우저는 알림을 지원하지 않아요');
+  if (Notification.permission === 'denied') return toast('주소창의 🔒 버튼에서 알림을 "허용"으로 바꿔주세요');
+  if (Notification.permission === 'default') {
+    store.notify = true; save();
+    const r = await Notification.requestPermission(); applyPrefs();
+    return toast(r === 'granted' ? '📣 브라우저 알림이 켜졌어요' : '알림이 허용되지 않았어요');
+  }
+  store.notify = !store.notify; save(); applyPrefs();
+  if (store.notify) notify('🍅 알림이 켜졌어요', '타이머가 끝나면 이렇게 알려드려요', true);
+};
+
+/* ---------- 자정이 지나면 새 하루로 자동 전환 ---------- */
+function rollover() {
+  const k = ymd(new Date());
+  if (k === today) return;
+  const wasToday = selDate === today, now = new Date();
+  today = k; store.date = k; store.count = 0;
+  Object.assign(quote, { date:k, prev:quote.text || quote.prev || '', text:'' });
+  $('#qDate').textContent = `${now.getMonth() + 1}월 ${now.getDate()}일`;
+  $('#quoteIn').value = ''; $('#qCount').textContent = 0;
+  $('#quoteIn').placeholder = quote.prev ? `어제: "${quote.prev}" · 오늘의 한마디는?` : '오늘의 다짐을 한 줄로 적어보세요';
+  if (wasToday) selDate = k;
+  view = new Date(now.getFullYear(), now.getMonth(), 1);
+  save(); renderAttend(); updateGoal(); renderRecords(); render();
+  cheer('🌅 새로운 하루가 밝았어요! 출석체크 잊지 마요', true);
+}
+setInterval(rollover, 30000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) rollover(); });
+
+/* ---------- 데이터 백업 / 복원 ---------- */
+$('#bkExport').onclick = () => {
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([JSON.stringify(store, null, 1)], { type:'application/json' })),
+    download: `pomodoro-backup-${today}.json`,
+  });
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast('💾 백업 파일을 저장했어요');
+};
+$('#bkImport').onclick = () => $('#bkFile').click();
+$('#bkFile').onchange = async e => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const obj = JSON.parse(await f.text());
+    if (!obj || typeof obj !== 'object' || Array.isArray(obj) || !('pet' in obj || 'attend' in obj || 'tasks' in obj)) throw new Error('bad file');
+    if (!confirm('현재 기록을 이 백업 파일의 내용으로 바꿉니다. 계속할까요?')) return;
+    window.__noSave = true;                 // 새로고침 직전에 옛 데이터가 덮어쓰지 않도록
+    localStorage.setItem('ps', JSON.stringify(obj)); location.reload();
+  } catch (err) { toast('백업 파일을 읽을 수 없어요 🙏'); }
 };
 
 /* ---------- 레이아웃 (PC / 모바일 / 미리보기) ---------- */
