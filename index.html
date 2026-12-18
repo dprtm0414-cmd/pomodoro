@@ -36,7 +36,8 @@
   .swatches { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .swatches button { border:2px solid transparent; background:none; cursor:pointer; padding:6px 0; border-radius:12px; color:var(--text); font-size:12px; }
   .swatches button.on { border-color:var(--accent); }
-  .swatches span { display:block; width:36px; height:36px; border-radius:50%; margin:0 auto 4px; }
+  .swatches span { display:block; position:relative; width:58px; height:42px; border-radius:11px; margin:0 auto 4px; overflow:hidden; box-shadow:0 0 0 1px rgba(0,0,0,.12) inset; }
+  .swatches span i { position:absolute; display:block; }
 
   #app { width:100%; height:calc(100vh - 64px); padding:20px; display:grid; grid-template-columns:minmax(380px,1fr) 1.25fr; grid-template-rows:auto 1fr; gap:16px 20px; }
   .card { background:var(--card); border-radius:22px; padding:26px; box-shadow:0 4px 16px var(--shadow); min-height:0; overflow:auto; }
@@ -53,18 +54,15 @@
   .modes { display:flex; gap:6px; margin-bottom:18px; }
   .modes button { flex:1; padding:9px; border:0; border-radius:14px; color:var(--text); background:var(--bg); cursor:pointer; font-size:15px; }
   .modes button.on { background:var(--accent); color:var(--on); }
-  body.break .modes button.on { background:var(--break); }
 .dial { position:relative; container-type:inline-size; width:max(220px, min(100%, calc(100vh - 450px), 540px)); aspect-ratio:1; margin:6px auto 20px; }
   .dial svg { width:100%; height:100%; display:block; }
   .dial .face { fill:var(--bg); }
   .dial .track { fill:none; stroke:var(--line); stroke-width:10; }
   .dial .arc { fill:none; stroke:var(--accent); stroke-width:10; stroke-linecap:round; transition:stroke-dashoffset .3s linear; }
-  body.break .dial .arc { stroke:var(--break); }
   .dial .tick { stroke:var(--sub); stroke-width:.8; opacity:.55; }
   .dial .tick.big { stroke-width:1.8; opacity:.9; }
   #knob { transform-origin:100px 100px; transition:transform .3s linear; }
   #knob circle { fill:var(--card); stroke:var(--accent); stroke-width:4; }
-  body.break #knob circle { stroke:var(--break); }
   .dial-center { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; pointer-events:none; }
   .time { font-family:var(--head); font-size:19cqw; line-height:1.1; white-space:nowrap; }
   .time i { display:inline-block; font-style:normal; width:.62em; text-align:center; }
@@ -73,7 +71,6 @@
   .ctrl { display:flex; gap:10px; }
   .ctrl button { flex:1; padding:15px; border:0; border-radius:18px; font-size:19px; cursor:pointer; }
   #startBtn { background:var(--accent); color:var(--on); }
-  body.break #startBtn { background:var(--break); }
   #resetBtn { background:var(--bg); color:var(--text); }
   .stats { text-align:center; color:var(--sub); margin-top:14px; }
 
@@ -92,6 +89,8 @@
   }
   li .n { flex:1; word-break:break-all; }
   li.done .n { text-decoration:line-through; color:var(--sub); }
+  .ckico { display:inline-grid; place-content:center; width:1.1em; height:1.1em; vertical-align:-.17em; margin-right:.1em; border-radius:30%; background:var(--accent); }
+  .ckico::after { content:""; width:.28em; height:.55em; border:solid var(--on,#fff); border-width:0 .13em .13em 0; transform:rotate(45deg); margin-top:-.1em; }
   li input[type=checkbox] { appearance:none; -webkit-appearance:none; flex:none; width:20px; height:20px; margin:0; border:2px solid var(--accent); border-radius:7px; background:var(--card); cursor:pointer; display:inline-grid; place-content:center; transition:background .15s, transform .15s; }
   li input[type=checkbox]:hover { transform:scale(1.08); }
   li input[type=checkbox]::after { content:""; width:5px; height:10px; border:solid var(--on,#fff); border-width:0 2.5px 2.5px 0; transform:rotate(45deg) scale(0); margin-top:-2px; transition:transform .15s; }
@@ -208,7 +207,7 @@
   #hero.rest .shadow { animation-duration:2.8s; }
   .spk { position:absolute; z-index:3; font-size:16px; pointer-events:none; opacity:0; animation:rise 1.2s ease-out forwards; }
   .quote { --qbg:var(--bg); position:relative; flex:1; min-width:0; display:flex; flex-direction:column; background:var(--qbg); border-radius:26px; padding:12px 18px; margin-left:10px; }
-  @supports (background: color-mix(in srgb, red 50%, blue)) { .quote { --qbg:color-mix(in srgb, var(--accent) 26%, var(--card)); } }
+  @supports (background: color-mix(in srgb, red 50%, blue)) { .quote { --qbg:color-mix(in srgb, var(--accent) var(--qm,26%), var(--card)); } }
   .quote::before { content:''; position:absolute; left:-10px; top:50%; margin-top:-11px; border:11px solid transparent; border-left:0; border-right-color:var(--qbg); }
   .q-label { text-align:center; }
   #quoteIn { text-align:center; }
@@ -337,7 +336,6 @@
   .ptabs { display:flex; gap:8px; margin-bottom:14px; flex:none; }
   .ptabs button { flex:1; padding:9px; border:0; border-radius:14px; background:var(--bg); color:var(--text); cursor:pointer; font-family:var(--head); font-size:15px; }
   .ptabs button.on { background:var(--accent); color:var(--on); }
-  body.break .ptabs button.on { background:var(--break); }
   .pview[hidden] { display:none !important; }
   #clockView { display:flex; flex-direction:column; justify-content:center; flex:1; min-height:0; }
   #recView { flex:1; min-height:0; display:flex; flex-direction:column; }
@@ -413,6 +411,12 @@
     body.dark .bk-t { color:var(--accent); }
   }
 
+  /* 휴식 모드: 포인트색이 보조색으로 바뀜 */
+  body.break .modes button.on { background:var(--break); }
+  body.break .dial .arc { stroke:var(--break); }
+  body.break #knob circle { stroke:var(--break); }
+  body.break #startBtn { background:var(--break); }
+  body.break .ptabs button.on { background:var(--break); }
   /* 시계에서 시간 설정 */
   .dial svg { cursor:pointer; touch-action:none; }
   .time { pointer-events:auto; cursor:text; }
@@ -543,7 +547,7 @@
     </section>
 
     <section class="panel card" id="pSched">
-      <h2>✅ 해야 할 일</h2>
+      <h2><span class="ckico"></span> 해야 할 일</h2>
       <form class="add" id="form">
         <input type="text" readonly class="tpick" id="tStart" placeholder="🕒 시작" title="시작 시간 (선택)">
         <span class="sep">~</span>
@@ -605,7 +609,7 @@
 
     <nav>
       <button data-p="pPomo" class="on">🍅 타이머</button>
-      <button data-p="pSched">✅ 할 일</button>
+      <button data-p="pSched"><span class="ckico"></span> 할 일</button>
       <button data-o="pYT">▶️ 영상</button>
       <button data-o="pAttend">📆 출석</button>
       <button data-o="pPet">🐾 펫</button>
@@ -685,12 +689,21 @@ const THEMES = [
   { id:'peach', name:'피치', a:'#f6b08a', b:'#a9d9c0',
     l:{ bg:'#fdf3ee', card:'#fffcfa', line:'#f3e4de', text:'#5a4e5c', sub:'#a399a6', chip:'#ffffff', shadow:'rgba(220,170,170,.2)' },
     d:{ bg:'#2f2824', card:'#3c332d', line:'#50443b', text:'#f7ece4', sub:'#bfae9f', chip:'#463b34', shadow:'rgba(0,0,0,.32)' } },
+  { id:'simple', name:'심플', a:'#a4adb8', b:'#b9c4b4',
+    l:{ bg:'#f4f4f2', card:'#fbfbfa', line:'#e4e4e0', text:'#4b4d50', sub:'#8d9094', chip:'#ffffff', shadow:'rgba(90,90,90,.12)' },
+    d:{ bg:'#232426', card:'#2d2e30', line:'#414346', text:'#e6e6e6', sub:'#9c9fa3', chip:'#38393b', shadow:'rgba(0,0,0,.32)' } },
+  { id:'white', name:'화이트', a:'#2f2f2f', b:'#9a9a9a', qm:'7%', ol:'#ffffff', od:'#1b1b1b', ad:'#ececec',
+    l:{ bg:'#ffffff', card:'#ffffff', line:'#e9e9e9', text:'#222222', sub:'#8a8a8a', chip:'#f6f6f6', shadow:'rgba(0,0,0,.08)' },
+    d:{ bg:'#1c1c1c', card:'#252525', line:'#3a3a3a', text:'#f2f2f2', sub:'#a0a0a0', chip:'#303030', shadow:'rgba(0,0,0,.35)' } },
+  { id:'black', name:'블랙', a:'#f0f0f0', b:'#8c8c8c', qm:'9%', ol:'#111111', od:'#111111',
+    l:{ bg:'#0f0f0f', card:'#181818', line:'#2c2c2c', text:'#eeeeee', sub:'#8f8f8f', chip:'#222222', shadow:'rgba(0,0,0,.5)' },
+    d:{ bg:'#000000', card:'#111111', line:'#262626', text:'#f0f0f0', sub:'#8a8a8a', chip:'#1b1b1b', shadow:'rgba(0,0,0,.6)' } },
 ];
 function applyPrefs() {
   const th = THEMES.find(t => t.id === store.theme) || THEMES[0];
   document.body.classList.toggle('dark', !!store.dark);
   const css = document.body.style;
-  css.setProperty('--accent', th.a); css.setProperty('--break', th.b);
+  css.setProperty('--accent', store.dark && th.ad ? th.ad : th.a); css.setProperty('--qm', th.qm || ''); css.setProperty('--on', (store.dark ? th.od : th.ol) || ''); css.setProperty('--break', th.b);
   Object.entries(store.dark ? th.d : th.l).forEach(([k, v]) => css.setProperty('--' + k, v));
   $('#themeBtn').classList.toggle('on', !!store.dark);
   $('#themeBtn .lbl').textContent = store.dark ? '🌙 다크모드 켜짐' : '☀️ 다크모드 꺼짐';
@@ -699,10 +712,22 @@ function applyPrefs() {
   $('#notifyBtn .lbl').textContent = np === 'unsupported' ? '🔕 알림을 지원하지 않는 브라우저' : np === 'denied' ? '🚫 알림 차단됨 (브라우저 설정에서 허용)' : (store.notify && np === 'granted') ? '📣 브라우저 알림 켜짐' : '📣 브라우저 알림 꺼짐';
   $('#soundBtn').classList.toggle('on', !!store.sound);
   $('#soundBtn .lbl').textContent = store.sound ? '🔔 알림음 켜짐' : '🔕 알림음 꺼짐';
+  renderSwatches();
+}
+/* 테마 미리보기: 실제 화면처럼 배경 · 카드 · 포인트색 · 글씨를 작게 그려서 보여줌 */
+function renderSwatches() {
+  $('#swatches').innerHTML = THEMES.map(t => {
+    const p = store.dark ? t.d : t.l, ac = store.dark && t.ad ? t.ad : t.a;
+    return `<button data-id="${t.id}"><span style="background:${p.bg}">
+      <i style="left:5px;right:5px;top:5px;bottom:5px;border-radius:7px;background:${p.card};box-shadow:0 0 0 1px ${p.line}"></i>
+      <i style="left:10px;top:10px;width:20px;height:6px;border-radius:3px;background:${ac}"></i>
+      <i style="left:10px;top:20px;width:30px;height:3px;border-radius:2px;background:${p.text}"></i>
+      <i style="left:10px;top:26px;width:22px;height:3px;border-radius:2px;background:${p.sub}"></i>
+      <i style="right:10px;bottom:8px;width:9px;height:9px;border-radius:50%;background:${ac}"></i>
+    </span>${t.name}</button>`;
+  }).join('');
   document.querySelectorAll('#swatches button').forEach(b => b.classList.toggle('on', b.dataset.id === store.theme));
 }
-$('#swatches').innerHTML = THEMES.map(t =>
-  `<button data-id="${t.id}"><span style="background:linear-gradient(135deg,${t.a} 50%,${t.b} 50%)"></span>${t.name}</button>`).join('');
 $('#swatches').onclick = e => { const b = e.target.closest('button'); if (!b) return; store.theme = b.dataset.id; save(); applyPrefs(); };
 $('#themeBtn').onclick = () => { store.dark = !store.dark; save(); applyPrefs(); };
 $('#soundBtn').onclick = () => { store.sound = !store.sound; save(); applyPrefs(); chime(); };
@@ -713,7 +738,8 @@ function togglePop(id) {
 }
 $('#noteBtn').onclick = () => togglePop('notePop');
 $('#settingsBtn').onclick = () => togglePop('settingsPop');
-document.addEventListener('click', e => { if (!e.target.closest('.pop, .tools > button, #noteBtn')) document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); });
+document.addEventListener('click', e => { if (!e.composedPath().some(n => n.matches && n.matches('.pop, .tools > button, #noteBtn')))   /* 테마 버튼이 다시 그려져도 설정창 안의 클릭으로 인정 */
+    document.querySelectorAll('.pop').forEach(p => p.classList.remove('open')); });
 
 /* ---------- 뽀모도로 ---------- */
 let mode = 'focus', timer = null, current = '', endAt = 0, lastLeft = null;
@@ -768,13 +794,15 @@ function tick() {
     store.count++; logDay(ymd(new Date())).pomo++;
     store.sessions.push({ t:Date.now(), min:Math.round(dur('focus') / 60), name:current });
     store.sessions = store.sessions.slice(-200); save(); renderRecords();
-    toast('🎉 집중 완료! 잠깐 쉬어가요'); cheer('🎉 해냈어요! {n}이(가) 감동받았어요!');
-    notify('🍅 집중 완료!', '잠깐 쉬어가요. 수고했어요 👏');
+    toast('🎉 집중 완료! 바로 휴식을 시작해요'); cheer('🎉 해냈어요! {n}이(가) 감동받았어요!');
+    notify('🍅 집중 완료!', '바로 휴식이 시작돼요. 수고했어요 👏');
     setMode(store.count % 4 === 0 ? 'long' : 'short');
+    endAt = Date.now() + left * 1000; lastLeft = left; startTicker(); render();   // 집중이 끝나면 휴식이 바로 시작
   } else {
-    toast('☀️ 휴식 끝! 다시 집중해볼까요?'); cheer('☀️ 푹 쉬었죠? 다시 힘내봐요!');
-    notify('☀️ 휴식 끝!', '다시 집중해볼까요?');
+    toast('☀️ 휴식 끝! 바로 집중을 시작해요'); cheer('☀️ 푹 쉬었죠? 다시 힘내봐요!');
+    notify('☀️ 휴식 끝!', '바로 집중이 시작돼요. 힘내요!');
     setMode('focus');
+    endAt = Date.now() + left * 1000; lastLeft = left; startTicker(); render();   // 휴식이 끝나면 집중이 바로 시작
   }
 }
 $('#startBtn').onclick = () => {
@@ -1038,7 +1066,7 @@ function renderDayDetail() {
   let mSec = 0, tSec = 0;
   Object.keys(store.log).forEach(k => { tSec += store.log[k].sec; if (k.startsWith(prefix)) mSec += store.log[k].sec; });
   $('#dayDetail').innerHTML = `<h4>📌 ${d.getMonth() + 1}월 ${d.getDate()}일 (${'일월화수목금토'[d.getDay()]})${selDate === today ? ' · 오늘' : ''}</h4>
-    <div>출석: <b>${came ? '✅ 출석함' : selDate > today ? '—' : '❌ 안 함'}</b></div>
+    <div>출석: <b>${came ? '<span class="ckico"></span> 출석함' : selDate > today ? '—' : '❌ 안 함'}</b></div>
     <div>집중 시간: <span class="big">${hm(L.sec)}</span></div>
     <div>🍅 뽀모도로 ${L.pomo}개</div>
     <div class="sum">${d.getMonth() + 1}월 누적 집중 <b>${hm(mSec)}</b> · 전체 누적 <b>${hm(tSec)}</b></div>`;
